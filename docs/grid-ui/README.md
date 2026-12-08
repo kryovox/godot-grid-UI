@@ -1,6 +1,7 @@
 # Godot Grid UI
 
 Native Godot editor skin using the three palettes of The Grid Evolution UI.
+[Real editor screenshots](screenshots.md) · [Verification results](validation.md)
 The fork currently follows Godot **4.8 RC**, upstream commit
 `3977c58c202fc13f62a41b0899656714d87844d7`.
 
