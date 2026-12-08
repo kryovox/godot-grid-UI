@@ -1,5 +1,8 @@
 name: 🔗 GHA
-on: [push, pull_request, merge_group, workflow_dispatch]
+# Upstream multi-platform matrix stays available by explicit manual dispatch.
+# Grid UI has its own focused Linux / Windows .NET acceptance workflow.
+on:
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}|${{ github.ref_name }}
