@@ -127,3 +127,9 @@ Mesa software rendering; производительность сложных 3D-
 `godotgrid` с переменными окружения сервиса и путями Node/.NET в PATH.
 Проверка создаёт два постоянных демопроекта, проверяет сборку и выполнение
 C#, GDScript и короткий запуск редактора. Уже открытый сеанс сохраняется.
+
+### Direct access through a private HTTPS entry point
+
+A portal build supports the origin root or a mounted path such as `/godot/`. Keep the path canonical with the trailing slash. Paths for styles, fonts, downloads, the JSON API, and both desktop transports stay under the mount. On Nginx, strip the prefix when forwarding to the loopback portal. In the Nginx `http` context, map `$http_upgrade` to `upgrade` (nonempty) or `close` (empty) in `$godot_connection_upgrade`. Use `deploy/godot-grid-nginx-proxy.conf` inside the TLS-only `location ^~ /godot/`, redirect the exact `/godot` to `/godot/`, and optionally reject cross-site API requests there with Fetch Metadata. Do not mount an unprotected alternative location for assets, APIs, or desktop sockets.
+
+This is single-owner access, not an isolated multi-user service. Keep the portal and VNC bound to loopback. Install the trusted Nginx password directory with mode `0750` and ownership `root:www-data` on Debian/Ubuntu, then set the owner's password interactively on the VPS. The example `deploy/godot-grid-set-password` uses OpenSSL SHA-512 crypt and an atomic replacement. Adapt its account name, address, and group to your host; never put the password into chat, a Git commit, a command argument, or a URL. Require authentication for the full prefix and verify both rejection of anonymous requests and authenticated desktop access before removing your prior entry point.
