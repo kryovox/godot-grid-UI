@@ -50,12 +50,19 @@ function run(binary,args,{cwd,timeout=120000}={}){return new Promise((resolve,re
   p.on('error',e=>{clearTimeout(timer);reject(e);});p.on('close',code=>{clearTimeout(timer);code===0&&!timed?resolve(output):reject(Object.assign(new Error(output||'Команда завершилась с ошибкой'),{status:400}));});
 });}
 async function sdkVersion(){let files;try{files=await fs.readdir(feed);}catch{fail('Пакеты Godot .NET не установлены',503);}const pkg=files.find(n=>n.startsWith('Godot.NET.Sdk.')&&n.endsWith('.nupkg'));if(!pkg)fail('SDK Godot .NET отсутствует',503);return pkg.slice(14,-6);}
-async function attachNuget(directory){
-  const escape=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
-  // Keep the user's NuGet.Config intact; install the local SDK feed per service user.
-  const config=path.join(process.env.DOTNET_CLI_HOME||os.homedir(),'.nuget','NuGet','NuGet.Config');
-  await fs.mkdir(path.dirname(config),{recursive:true});
-  try{await fs.access(config);}catch{await fs.writeFile(config,`<?xml version="1.0"?><configuration><packageSources><add key="grid-local" value="${escape(feed)}"/><add key="nuget" value="https://api.nuget.org/v3/index.json"/></packageSources></configuration>`);}
+let nugetInit;
+async function attachNuget(){
+  if(nugetInit)return nugetInit;
+  nugetInit=(async()=>{
+    const escape=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+    const config=path.join(process.env.DOTNET_CLI_HOME||os.homedir(),'.nuget','NuGet','NuGet.Config');
+    await fs.mkdir(path.dirname(config),{recursive:true});
+    try{await fs.writeFile(config,`<?xml version="1.0"?><configuration><packageSources><add key="grid-local" value="${escape(feed)}"/><add key="nuget" value="https://api.nuget.org/v3/index.json"/></packageSources></configuration>`,{flag:'wx'});}catch(e){if(e.code!=='EEXIST')throw e;}
+    // The .NET first-run setup may already have created a default configuration.
+    // Merge our feed with the existing configuration using NuGet's own parser.
+    if(!(await fs.readFile(config,'utf8')).includes(escape(feed)))await run('dotnet',['nuget','add','source',feed,'--name','grid-local','--configfile',config],{timeout:30000});
+  })().catch(error=>{nugetInit=null;throw error;});
+  return nugetInit;
 }
 async function create(name,kind){
   if(typeof name!=='string'||!name.trim()||name.length>100)fail('Введите название проекта до 100 символов');
@@ -67,7 +74,7 @@ async function create(name,kind){
   await fs.writeFile(path.join(directory,'project.godot'),config);
   await fs.writeFile(path.join(directory,'Main.tscn'),`[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://Main.${kind==='csharp'?'cs':'gd'}" id="1"]\n[node name="Main" type="Node2D"]\nscript = ExtResource("1")\n[node name="Shape" type="Polygon2D" parent="."]\nposition = Vector2(280, 180)\npolygon = PackedVector2Array(-48, -48, 48, -48, 48, 48, -48, 48)\ncolor = Color(0.337, 0.851, 0.961, 1)\n[node name="Title" type="Label" parent="."]\noffset_left = 40.0\noffset_top = 30.0\ntext = ${quoted}\ntheme_override_font_sizes/font_size = 30\n`);
   if(kind==='csharp'){
-    await attachNuget(directory);
+    await attachNuget();
     await fs.writeFile(path.join(directory,'GridProject.csproj'),`<Project Sdk="Godot.NET.Sdk/${version}"><PropertyGroup><TargetFramework>net10.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading></PropertyGroup></Project>\n`);
     await fs.writeFile(path.join(directory,'Main.cs'),'using Godot;\npublic partial class Main : Node2D { public override void _Ready() { GD.Print("Grid Studio: C# готов"); } }\n');
   }else await fs.writeFile(path.join(directory,'Main.gd'),'extends Node2D\n\nfunc _ready() -> void:\n\tprint("Grid Studio: проект готов")\n');
@@ -83,7 +90,7 @@ const upload=multer({dest:uploads,limits:{fileSize:250*1024*1024,files:1}});
 app.post('/api/projects/import',upload.single('archive'),wrap(async(req,res)=>{
   if(!req.file)fail('Выберите ZIP-архив');const id=crypto.randomUUID(),root=path.join(projects,id,'imported');await fs.mkdir(root,{recursive:true});
   try{const parsed=JSON.parse(await run('python3',[archiveScript,'import',root,req.file.path]));const directory=path.join(root,parsed.relative);const text=await fs.readFile(path.join(directory,'project.godot'),'utf8');const kind=(await fs.readdir(directory)).some(n=>n.endsWith('.csproj'))?'csharp':'gdscript';
-    const info={id,name:(req.body.name||'').trim().slice(0,100)||text.match(/config\/name="([^"]+)"/)?.[1]||'Импортированный проект',kind,relative:path.join('imported',parsed.relative),created:new Date().toISOString(),updated:new Date().toISOString()};await save(info);if(kind==='csharp')await attachNuget(directory);res.status(201).json(info);
+    const info={id,name:(req.body.name||'').trim().slice(0,100)||text.match(/config\/name="([^"]+)"/)?.[1]||'Импортированный проект',kind,relative:path.join('imported',parsed.relative),created:new Date().toISOString(),updated:new Date().toISOString()};await save(info);if(kind==='csharp')await attachNuget();res.status(201).json(info);
   }catch(error){await fs.rm(path.join(projects,id),{recursive:true,force:true});throw error;}finally{await fs.unlink(req.file.path).catch(()=>{});}
 }));
 app.get('/api/projects/:id/download',wrap(async(req,res)=>{
@@ -127,7 +134,7 @@ app.post('/api/session/stop',wrap(async(req,res)=>{
 }));
 app.get('/api/editor/log',wrap(async(req,res)=>{let log='';try{log=(await fs.readFile(path.join(data,'editor.log'),'utf8')).slice(-50000);}catch{}res.json({log});}));
 app.post('/api/projects/:id/build',wrap(async(req,res)=>{
-  const p=await project(req.params.id);if(p.kind!=='csharp')fail('Проект использует GDScript');if(building)fail('Сборка уже выполняется',409);await attachNuget(p.directory);
+  const p=await project(req.params.id);if(p.kind!=='csharp')fail('Проект использует GDScript');if(building)fail('Сборка уже выполняется',409);await attachNuget();
   const id=crypto.randomUUID(),job={id,status:'running',log:'',project:p.id};jobs.set(id,job);building=job;
   run('dotnet',['build','--configuration','Debug'],{cwd:p.directory,timeout:180000}).then(log=>Object.assign(job,{status:'success',log})).catch(e=>Object.assign(job,{status:'failed',log:e.message})).finally(()=>{building=null;if(jobs.size>20)jobs.delete(jobs.keys().next().value);});res.status(202).json({id});
 }));

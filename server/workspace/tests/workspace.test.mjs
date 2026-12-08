@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises';
+import {mkdir,mkdtemp,rm,writeFile,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
@@ -13,12 +13,26 @@ const root=path.resolve(import.meta.dirname,'..');
 async function unusedPort(){const s=net.createServer();s.listen(0,'127.0.0.1');await once(s,'listening');const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 test('persistent workspace API, archive boundaries and desktop transport',async t=>{
   const data=await mkdtemp(path.join(tmpdir(),'grid-api-'));
+  const feed=path.join(data,'packages'),profile=path.join(data,'profile'),bin=path.join(data,'bin');
+  const nuget=path.join(profile,'.nuget','NuGet','NuGet.Config'),calls=path.join(data,'nuget.calls');
+  await Promise.all([mkdir(feed),mkdir(bin),mkdir(path.dirname(nuget),{recursive:true})]);
+  await writeFile(path.join(feed,'Godot.NET.Sdk.4.8.0.nupkg'),'synthetic metadata fixture');
+  await writeFile(nuget,'<configuration><packageSources><add key="existing" value="https://existing.invalid/v3/index.json"/></packageSources></configuration>');
+  await writeFile(path.join(bin,'dotnet'),String.raw`#!/usr/bin/env node
+const fs=require('node:fs');
+const [verb,add,source,feed,flag,name,opt,config]=process.argv.slice(2);
+if(verb!=='nuget'||add!=='add'||source!=='source'||flag!=='--name'||name!=='grid-local'||opt!=='--configfile')process.exit(1);
+fs.appendFileSync(process.env.QA_NUGET_CALLS,'add\n');
+const current=fs.readFileSync(config,'utf8');
+if(current.includes('key="grid-local"'))process.exit(2);
+fs.writeFileSync(config,current.replace('</packageSources>', '<add key="grid-local" value="'+feed+'"/></packageSources>'));
+`,{mode:0o755});
   const port=await unusedPort(),vncPort=await unusedPort(),base=`http://127.0.0.1:${port}`;
   let child;
   const vnc=net.createServer(s=>{s.write('RFB 003.008\n');s.on('data',bytes=>s.write(bytes));});
   vnc.listen(vncPort,'127.0.0.1');await once(vnc,'listening');
   async function start(){
-    child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,PORT:String(port),GRID_DATA:data,GRID_EDITOR:'/missing/editor',GRID_VNC_PORT:String(vncPort)},stdio:['ignore','pipe','pipe']});
+    child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,PORT:String(port),GRID_DATA:data,GRID_EDITOR:'/missing/editor',GRID_VNC_PORT:String(vncPort),GRID_PACKAGES:feed,DOTNET_CLI_HOME:profile,QA_NUGET_CALLS:calls,PATH:bin+path.delimiter+process.env.PATH},stdio:['ignore','pipe','pipe']});
     let output='';child.stdout.on('data',x=>output+=x);child.stderr.on('data',x=>output+=x);
     for(let i=0;i<60;i++){try{if((await fetch(base+'/api/status')).ok)return;}catch{}await new Promise(r=>setTimeout(r,50));}
     throw new Error('API did not start: '+output);
@@ -67,6 +81,17 @@ test('persistent workspace API, archive boundaries and desktop transport',async 
       const id=channel.id;channel.close();assert.equal(channel.readyState,3);
       for(let i=0;i<20;i++){if((await fetch(base+'/api/desktop-http/'+id)).status===410)return;await new Promise(r=>setTimeout(r,20));}
       assert.fail('HTTP desktop channel was not released');
+    });
+    await t.test('adds the bundled Godot feed to existing NuGet settings exactly once',async()=>{
+      const results=await Promise.all(['C# QA one','C# QA two'].map(name=>request('/api/projects','POST',{name,kind:'csharp'})));
+      for(const result of results){
+        assert.equal(result.status,201,result.body.error);
+        const file=await request(`/api/projects/${result.body.id}/file?path=GridProject.csproj`);
+        assert.equal(file.status,200);assert.match(file.body.content,/Godot\.NET\.Sdk\/4\.8\.0/);
+      }
+      const config=await readFile(nuget,'utf8');
+      assert.match(config,/key="existing"/);assert.match(config,/key="grid-local"/);
+      assert.equal(await readFile(calls,'utf8'),'add\n');
     });
   }finally{if(child?.exitCode===null)await stop();await new Promise(r=>vnc.close(r));await rm(data,{recursive:true,force:true});}
 });

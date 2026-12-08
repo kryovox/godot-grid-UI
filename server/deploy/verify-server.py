@@ -1,6 +1,5 @@
 """Verify deployed Grid Studio with persistent demo projects (run as godotgrid)."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import time
@@ -41,7 +40,7 @@ for name, kind in [("Grid Studio — демо", "gdscript"), ("Grid Studio — C
         assert result["status"] == "success", "C# build failed"
     run = subprocess.run(
         [editor, "--headless", "--path", str(directory), "--quit-after", "60"],
-        capture_output=True, text=True, timeout=45,
+        capture_output=True, text=True, timeout=45, cwd=directory,
     )
     print(run.stdout, run.stderr, flush=True)
     assert run.returncode == 0 and "Grid Studio:" in run.stdout, "Project execution failed"
