@@ -3,9 +3,9 @@
 
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 
 def main():
@@ -22,14 +22,14 @@ def main():
         project = Path(temporary)
         (project / "GridCSharpSmoke.csproj").write_text(
             f'<Project Sdk="Godot.NET.Sdk/{version}"><PropertyGroup>'
-            '<TargetFramework>net10.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading>'
-            '</PropertyGroup></Project>\n'
+            "<TargetFramework>net10.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading>"
+            "</PropertyGroup></Project>\n"
         )
         (project / "NuGet.Config").write_text(
             '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear/>'
             f'<add key="local-godot" value="{packages.as_posix()}"/>'
             '<add key="nuget" value="https://api.nuget.org/v3/index.json"/>'
-            '</packageSources></configuration>\n'
+            "</packageSources></configuration>\n"
         )
         (project / "project.godot").write_text(
             'config_version=5\n[application]\nconfig/name="Grid CSharp Smoke"\n'
@@ -38,17 +38,30 @@ def main():
             '[rendering]\nrenderer/rendering_method="gl_compatibility"\n'
         )
         (project / "Main.tscn").write_text(
-            '[gd_scene load_steps=2 format=3]\n'
+            "[gd_scene load_steps=2 format=3]\n"
             '[ext_resource type="Script" path="res://Main.cs" id="1"]\n'
             '[node name="Main" type="Node"]\nscript = ExtResource("1")\n'
         )
         (project / "Main.cs").write_text(
-            'using Godot;\npublic partial class Main : Node {\n'
+            "using Godot;\npublic partial class Main : Node {\n"
             'public override void _Ready() { GD.Print("GRID_UI_CSHARP_OK"); GetTree().Quit(); }\n}\n'
         )
         env = os.environ.copy()
-        subprocess.run(["dotnet", "build", str(project / "GridCSharpSmoke.csproj"), "--configuration", "Debug"], cwd=project, env=env, check=True, timeout=180)
-        result = subprocess.run([str(args.binary.resolve()), "--headless", "--path", str(project), "--quit-after", "60"], cwd=project, env=env, capture_output=True, text=True, timeout=90)
+        subprocess.run(
+            ["dotnet", "build", str(project / "GridCSharpSmoke.csproj"), "--configuration", "Debug"],
+            cwd=project,
+            env=env,
+            check=True,
+            timeout=180,
+        )
+        result = subprocess.run(
+            [str(args.binary.resolve()), "--headless", "--path", str(project), "--quit-after", "60"],
+            cwd=project,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
         print(result.stdout, end="")
         print(result.stderr, end="")
         if result.returncode or "GRID_UI_CSHARP_OK" not in result.stdout:

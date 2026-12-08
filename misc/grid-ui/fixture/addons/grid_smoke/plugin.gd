@@ -13,6 +13,8 @@ func _check(condition: bool, message: String) -> void:
 		push_error(message)
 
 func _settle() -> void:
+	# Match the settings dialog's editor notification after programmatic changes.
+	get_tree().root.get_child(0).propagate_notification(EditorSettings.NOTIFICATION_EDITOR_SETTINGS_CHANGED)
 	await get_tree().create_timer(0.7).timeout
 
 func _run() -> void:

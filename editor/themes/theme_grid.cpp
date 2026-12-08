@@ -182,7 +182,17 @@ void ThemeGrid::populate_editor_styles(const Ref<EditorTheme> &p_theme, const Ed
 		}
 		Ref<StyleBoxFlat> source = p_theme->get_stylebox("panel", type);
 		if (source.is_null()) {
-			continue;
+			if (type != StringName("Tree")) {
+				continue;
+			}
+			// Modern's Tree panel is empty. Preserve its layout while giving Grid
+			// trees the same bordered surface as the surrounding panel system.
+			Ref<StyleBox> empty = p_theme->get_stylebox("panel", type);
+			source.instantiate();
+			source->set_corner_radius_all(EDSCALE_RND(p_config.corner_radius));
+			for (int side = 0; side < 4; side++) {
+				source->set_content_margin(Side(side), empty->get_content_margin(Side(side)));
+			}
 		}
 		Ref<StyleBoxFlat> panel = source->duplicate();
 		panel->set_bg_color(p->surface);
