@@ -16,7 +16,7 @@ Date: 2026-12-08. Native candidate: `93282a59321e228ed752ff3de994deac109f0ff6`.
 | Same integration test with real X11/OpenGL rendering | Passed locally and in optimized Linux CI, `GRID_UI_SMOKE_OK` |
 | Six actual editor screenshots | Saved; Light/Mirage/Dark × 2D/Script |
 | C++ formatting / Python lint and formatting / whitespace | Passed |
-| Windows .NET editor and C# execution | GitHub Actions in progress |
+| Windows .NET editor and C# execution | Passed: native build, managed assemblies, theme checks, C# compilation and execution |
 
 Local compilation used `optimize=none vulkan=no wayland=no accesskit=no` for
 the editor UI verification. The CI builds use the normal optimized native
@@ -30,7 +30,13 @@ formatting was corrected and checked locally. Upstream CODEOWNERS remain
 unchanged; the large upstream matrix is now manual-only in this fork.
 The focused Grid workflow owns Linux/Windows .NET acceptance.
 
-The Windows .NET result must be verified before describing the downloadable
-Windows build or C# execution as accepted. Export templates are outside this
-editor build. Existing course projects still require compatibility testing
-against the fork's Godot 4.8 RC baseline.
+Both CI jobs completed successfully. The Windows artifact was downloaded, checked
+against its Actions SHA-256 digest, and repackaged with the supported `_sc_`
+portable profile, Russian launch instructions, build manifest and file checksums.
+The final ZIP passed integrity and required-file checks.
+
+Final archive: `Godot_Grid_UI_Windows_NET.zip` (105796117 bytes).
+SHA-256: `f96ed6f0dac0f10f2ec37060f34128662834c8bbdf8d007121f37399c5a7d834`.
+
+Export templates are outside this editor build. Existing course projects still
+require compatibility testing against the fork's Godot 4.8 RC baseline.
