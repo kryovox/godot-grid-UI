@@ -1,0 +1,54 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import {spawn,execFileSync} from 'node:child_process';
+import {once} from 'node:events';
+import {WebSocket} from 'ws';
+
+const root=path.resolve(import.meta.dirname,'..');
+async function unusedPort(){const s=net.createServer();s.listen(0,'127.0.0.1');await once(s,'listening');const p=s.address().port;await new Promise(r=>s.close(r));return p;}
+test('persistent workspace API, archive boundaries and desktop transport',async t=>{
+  const data=await mkdtemp(path.join(tmpdir(),'grid-api-'));
+  const port=await unusedPort(),vncPort=await unusedPort(),base=`http://127.0.0.1:${port}`;
+  let child;
+  const vnc=net.createServer(s=>s.end('RFB 003.008\n'));
+  vnc.listen(vncPort,'127.0.0.1');await once(vnc,'listening');
+  async function start(){
+    child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,PORT:String(port),GRID_DATA:data,GRID_EDITOR:'/missing/editor',GRID_VNC_PORT:String(vncPort)},stdio:['ignore','pipe','pipe']});
+    let output='';child.stdout.on('data',x=>output+=x);child.stderr.on('data',x=>output+=x);
+    for(let i=0;i<60;i++){try{if((await fetch(base+'/api/status')).ok)return;}catch{}await new Promise(r=>setTimeout(r,50));}
+    throw new Error('API did not start: '+output);
+  }
+  async function stop(){child.kill('SIGTERM');await once(child,'exit');}
+  async function request(url,method='GET',body){const response=await fetch(base+url,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return {status:response.status,body:await response.json()};}
+  try{
+    await start();let project;
+    await t.test('creates a project and rejects stale writes',async()=>{
+      const created=await request('/api/projects','POST',{name:'Учебный проект',kind:'gdscript'});assert.equal(created.status,201);project=created.body;
+      const document=await request(`/api/projects/${project.id}/file?path=Main.gd`);assert.equal(document.status,200);assert.match(document.body.content,/extends Node2D/);
+      const saved=await request(`/api/projects/${project.id}/file`,'PUT',{...document.body,content:'extends Node2D\n# saved\n'});assert.equal(saved.status,200);
+      assert.equal((await request(`/api/projects/${project.id}/file`,'PUT',document.body)).status,409);
+      assert.equal((await request(`/api/projects/${project.id}/file?path=../../meta.json`)).status,403);
+      assert.equal((await request(`/api/projects/${project.id}/open`,'POST',{})).status,503);
+      assert.equal((await fetch(base+'/api/projects',{method:'POST',headers:{Origin:'https://foreign.example','Content-Type':'application/json'},body:'{}'})).status,403);
+    });
+    await t.test('ZIP export/import round trip and traversal rejection',async()=>{
+      const bytes=Buffer.from(await (await fetch(`${base}/api/projects/${project.id}/download`)).arrayBuffer());assert.equal(bytes.subarray(0,2).toString(),'PK');
+      const form=new FormData();form.append('archive',new Blob([bytes]),'project.zip');const imported=await fetch(base+'/api/projects/import',{method:'POST',body:form});assert.equal(imported.status,201);const p=await imported.json();assert.equal(p.name,project.name);
+      const bad=path.join(data,'bad.zip');execFileSync('python3',['-c',"import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w'); z.writestr('../outside.txt','escape'); z.close()",bad]);
+      const badForm=new FormData();badForm.append('archive',new Blob([await readFile(bad)]),'bad.zip');assert.equal((await fetch(base+'/api/projects/import',{method:'POST',body:badForm})).status,400);
+      assert.equal((await request('/api/projects')).body.length,2);
+    });
+    await t.test('projects and saved source survive a service restart',async()=>{
+      await stop();await start();assert.equal((await request('/api/projects')).body.length,2);
+      assert.match((await request(`/api/projects/${project.id}/file?path=Main.gd`)).body.content,/# saved/);
+    });
+    await t.test('WebSocket bridge carries RFB and rejects a foreign origin',async()=>{
+      const ws=new WebSocket(`ws://127.0.0.1:${port}/api/desktop`,{origin:base});const [data]=await once(ws,'message');assert.equal(data.toString(),'RFB 003.008\n');ws.close();
+      const rejected=new WebSocket(`ws://127.0.0.1:${port}/api/desktop`,{origin:'https://foreign.example'});await assert.rejects(once(rejected,'open'),/403/);
+    });
+  }finally{if(child?.exitCode===null)await stop();await new Promise(r=>vnc.close(r));await rm(data,{recursive:true,force:true});}
+});

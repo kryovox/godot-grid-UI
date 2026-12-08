@@ -1,0 +1,22 @@
+{
+  "name": "godot-grid-server-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node prepare.mjs && vite build",
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@novnc/novnc": "1.7.0",
+    "antd": "6.7.3",
+    "express": "5.3.0",
+    "multer": "2.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "ws": "8.23.1"
+  },
+  "devDependencies": { "vite": "^7.0.0" }
+}

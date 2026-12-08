@@ -1,0 +1,24 @@
+name: Grid Studio portal
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/server-workspace]
+    paths: ['server/**', '.github/workflows/grid-server-portal.yml']
+  pull_request:
+    paths: ['server/**', '.github/workflows/grid-server-portal.yml']
+permissions:
+  contents: read
+jobs:
+  portal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/workspace/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: server/workspace
+      - run: npm test && npm run build
+        working-directory: server/workspace
