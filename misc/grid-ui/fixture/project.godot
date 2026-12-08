@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+config/name="Grid UI · Editor Verification"
+run/main_scene="res://sample.tscn"
+
+[display]
+window/size/viewport_width=960
+window/size/viewport_height=640
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+
+[editor_plugins]
+enabled=PackedStringArray("res://addons/grid_smoke/plugin.cfg")

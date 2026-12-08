@@ -1,0 +1,104 @@
+name: Grid UI editor builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/grid-editor-ui]
+    paths:
+      - "editor/**"
+      - "thirdparty/fonts/GolosText.woff2"
+      - ".github/workflows/grid-ui-builds.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grid-ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editor:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux editor
+            runner: ubuntu-24.04
+            platform: linuxbsd
+            flags: wayland=no accesskit=no
+            binary: bin/godot.linuxbsd.editor.x86_64
+            mono: false
+            artifact: godot-grid-linux-x86_64
+          - name: Windows .NET editor (GDScript and C#)
+            runner: windows-latest
+            platform: windows
+            flags: module_mono_enabled=yes windows_subsystem=console d3d12=no angle=no accesskit=no
+            binary: bin/godot.windows.editor.x86_64.mono.exe
+            mono: true
+            artifact: godot-grid-windows-dotnet-x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/godot-deps
+      - name: Install .NET SDK
+        if: matrix.mono
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Install display dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+      - name: Compile editor
+        shell: bash
+        run: python -m SCons platform=${{ matrix.platform }} target=editor dev_build=no debug_symbols=no ${{ matrix.flags }} -j2
+      - name: Generate C# bindings
+        if: matrix.mono
+        shell: bash
+        run: ${{ matrix.binary }} --headless --generate-mono-glue modules/mono/glue
+      - name: Build .NET assemblies and SDK packages
+        if: matrix.mono
+        shell: bash
+        run: python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=bin --godot-platform=${{ matrix.platform }} --push-nupkgs-local=bin/nupkgs
+      - name: Verify native editor themes and capture screenshots
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python misc/grid-ui/smoke.py ${{ matrix.binary }} --screenshots artifacts/grid-ui
+      - name: Verify Windows editor themes
+        if: runner.os == 'Windows'
+        shell: bash
+        run: python misc/grid-ui/smoke.py ${{ matrix.binary }}
+      - name: Build and run C# project
+        if: matrix.mono
+        shell: bash
+        run: python misc/grid-ui/csharp_smoke.py ${{ matrix.binary }} bin/nupkgs
+      - name: Package editor
+        shell: python
+        env:
+          GRID_BINARY: ${{ matrix.binary }}
+          GRID_ARTIFACT: ${{ matrix.artifact }}
+        run: |
+          from pathlib import Path
+          import os, shutil
+          destination = Path('artifacts') / os.environ['GRID_ARTIFACT']
+          destination.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(os.environ['GRID_BINARY'], destination)
+          if Path('bin/GodotSharp').exists():
+              shutil.copytree('bin/GodotSharp', destination / 'GodotSharp')
+          for name in ['LICENSE.txt', 'COPYRIGHT.txt']:
+              shutil.copy2(name, destination)
+          shutil.copy2('thirdparty/fonts/LICENSE-Golos-Text.txt', destination)
+          shutil.copytree('docs/grid-ui', destination / 'grid-ui')
+      - name: Upload editor
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: artifacts/${{ matrix.artifact }}/
+          if-no-files-found: error
+      - name: Upload real editor screenshots
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: grid-ui-screenshots
+          path: artifacts/grid-ui/
+          if-no-files-found: warn

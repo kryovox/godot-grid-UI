@@ -1,0 +1,68 @@
+{
+  "light": {
+    "label": "Grid Light",
+    "dark": false,
+    "bg": "#F2F6FA",
+    "surface": "#FFFFFF",
+    "accent": "#007FA3",
+    "border": "#C9D8E5",
+    "text": "#172B40",
+    "muted": "#50677D",
+    "editor": "#FFFFFF",
+    "success": "#18794E",
+    "warning": "#925300",
+    "error": "#B42318",
+    "glow": "rgba(0,127,163,.10)",
+    "modules": {
+      "core": "#007FA3",
+      "rinzler": "#B54708",
+      "postgresql": "#007D79",
+      "teacher": "#1D5A9B",
+      "control": "#925300"
+    }
+  },
+  "mirage": {
+    "label": "Grid Mirage",
+    "dark": true,
+    "bg": "#151F2B",
+    "surface": "#202D3B",
+    "accent": "#56D9F5",
+    "border": "#354C60",
+    "text": "#E4EEF7",
+    "muted": "#A4B8CB",
+    "editor": "#111B26",
+    "success": "#6FE5AB",
+    "warning": "#FFD18A",
+    "error": "#FF9C98",
+    "glow": "rgba(86,217,245,.13)",
+    "modules": {
+      "core": "#56D9F5",
+      "rinzler": "#FF9D60",
+      "postgresql": "#65E2CC",
+      "teacher": "#B5D9FF",
+      "control": "#FFD18A"
+    }
+  },
+  "dark": {
+    "label": "Grid Dark",
+    "dark": true,
+    "bg": "#080A0F",
+    "surface": "#141820",
+    "accent": "#FF4D45",
+    "border": "#392B32",
+    "text": "#F1F4F8",
+    "muted": "#A9B0BE",
+    "editor": "#0A0D13",
+    "success": "#69DCA5",
+    "warning": "#FFC570",
+    "error": "#FF938D",
+    "glow": "rgba(255,77,69,.15)",
+    "modules": {
+      "core": "#80CFFF",
+      "rinzler": "#FF9C66",
+      "postgresql": "#64DDCF",
+      "teacher": "#B9DCFF",
+      "control": "#FFC570"
+    }
+  }
+}

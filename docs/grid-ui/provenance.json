@@ -1,0 +1,12 @@
+{
+  "godot_base_commit": "3977c58c202fc13f62a41b0899656714d87844d7",
+  "grid_source_repository": "kryovox/ut-the_grid-",
+  "grid_source_commit": "bd9f414be43b87ee573e7c40a706066f0085d5b0",
+  "palette_source_path": "app/grid-ui/src/tokens.mjs",
+  "palette_blob": "272a40b21ca86808fde934310f399db8aa2df78a",
+  "golos_source_path": "app/web/fonts/GolosText.woff2",
+  "golos_blob": "95826deec2244e77145f6fb4d8943be674b35617",
+  "golos_sha256": "8f363b9d41ad4a0325dafc912bab62b7efba63ed6d4f333d03ee7acf1c1d2ba3",
+  "golos_license": "OFL-1.1",
+  "code_font": "Existing Godot JetBrainsMono_Regular.woff2 (OFL-1.1)"
+}

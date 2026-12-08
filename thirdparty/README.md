@@ -293,6 +293,10 @@ Patches:
   * Upstream: https://android.googlesource.com/platform/frameworks/base/+/master/data/fonts/
   * Version: 1.20 (3a084af2e90849aaa8beb3a610189e3399c63ea0, 2012)
   * License: Apache 2.0
+- `GolosText.woff2`:
+  * Upstream: https://github.com/googlefonts/golos-text
+  * Source: The Grid font asset, blob `95826deec2244e77145f6fb4d8943be674b35617`
+  * License: OFL-1.1 (see `fonts/LICENSE-Golos-Text.txt`)
 - `Inter*.woff2`:
   * Upstream: https://github.com/rsms/inter
   * Version: v4.1 (e3a3d4c57d5ecc01453a575621882a384c1995a3, 2024)
