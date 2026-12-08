@@ -4,7 +4,7 @@ Date: 2026-12-08. Native candidate: `93282a59321e228ed752ff3de994deac109f0ff6`.
 
 | Check | Result |
 | --- | --- |
-| Full Linux editor compilation | Passed; GCC, editor target, OpenGL compatibility |
+| Full Linux editor compilation | Passed locally; optimized Linux CI build also passed |
 | Fresh Grid/Mirage defaults | Passed |
 | Light → Mirage → Dark → Light switching | Passed |
 | Native button, panel, tab, code and background tokens | Passed |
@@ -13,7 +13,7 @@ Date: 2026-12-08. Native candidate: `93282a59321e228ed752ff3de994deac109f0ff6`.
 | Explicit user font overrides bundled Golos | Passed |
 | Custom syntax highlighting survives palette change | Passed |
 | Original Modern/Classic fonts and corner radii | Passed |
-| Same integration test with real X11/OpenGL rendering | Passed, `GRID_UI_SMOKE_OK` |
+| Same integration test with real X11/OpenGL rendering | Passed locally and in optimized Linux CI, `GRID_UI_SMOKE_OK` |
 | Six actual editor screenshots | Saved; Light/Mirage/Dark × 2D/Script |
 | C++ formatting / Python lint and formatting / whitespace | Passed |
 | Windows .NET editor and C# execution | GitHub Actions in progress |
