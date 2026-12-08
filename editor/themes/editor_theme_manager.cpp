@@ -43,6 +43,7 @@
 #include "editor/themes/editor_scale.h"
 #include "editor/themes/editor_theme.h"
 #include "editor/themes/theme_classic.h"
+#include "editor/themes/theme_grid.h"
 #include "editor/themes/theme_modern.h"
 #include "scene/resources/style_box_flat.h"
 #include "scene/resources/style_box_line.h"
@@ -177,7 +178,7 @@ Ref<EditorTheme> EditorThemeManager::_create_base_theme(const Ref<EditorTheme> &
 
 	print_verbose(vformat("EditorTheme: Generating new theme for the config '%d'.", theme->get_generated_hash()));
 
-	bool is_default_style = config.style == "Modern";
+	bool is_default_style = config.style != "Classic";
 	if (is_default_style) {
 		ThemeModern::populate_shared_styles(theme, config);
 	} else {
@@ -225,6 +226,9 @@ Ref<EditorTheme> EditorThemeManager::_create_base_theme(const Ref<EditorTheme> &
 	if (is_default_style) {
 		ThemeModern::populate_standard_styles(theme, config);
 		ThemeModern::populate_editor_styles(theme, config);
+		if (config.style == "Grid") {
+			ThemeGrid::populate_editor_styles(theme, config);
+		}
 	} else {
 		ThemeClassic::populate_standard_styles(theme, config);
 		ThemeClassic::populate_editor_styles(theme, config);
@@ -277,7 +281,7 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 			config.corner_radius = 3;
 		} else { // Default
 			config.draw_relationship_lines = config.default_relationship_lines;
-			config.corner_radius = config.default_corner_radius;
+			config.corner_radius = config.style == "Grid" ? 8 : config.default_corner_radius;
 		}
 
 		EditorSettings::get_singleton()->set_initial_value("interface/theme/draw_relationship_lines", config.draw_relationship_lines);
@@ -297,8 +301,8 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 		Color system_accent_color = display_server->get_accent_color();
 
 		if (follow_system_theme) {
-			String dark_theme = "Default";
-			String light_theme = "Light";
+			String dark_theme = config.style == "Grid" ? "Grid Mirage" : "Default";
+			String light_theme = config.style == "Grid" ? "Grid Light" : "Light";
 
 			config.preset = light_theme; // Assume light theme if we can't detect system theme attributes.
 
@@ -341,6 +345,12 @@ EditorThemeManager::ThemeConfiguration EditorThemeManager::_create_theme_config(
 				preset_accent_color = Color(0.44, 0.73, 0.98);
 				preset_base_color = Color(0.21, 0.24, 0.29);
 				preset_icon_saturation = 1;
+			} else if (config.preset == "Grid Dark" || config.preset == "Grid Light" || config.preset == "Grid Mirage") {
+				const ThemeGrid::Palette *palette = ThemeGrid::get_palette(config.preset);
+				preset_accent_color = palette->accent;
+				preset_base_color = palette->bg;
+				preset_contrast = palette->dark ? 0.3 : light_contrast;
+				preset_icon_saturation = 1.0;
 			} else if (config.preset == "Gray") {
 				preset_accent_color = Color(0.44, 0.73, 0.98);
 				preset_base_color = Color(0.24, 0.24, 0.24);
@@ -566,6 +576,9 @@ void EditorThemeManager::_populate_text_editor_styles(const Ref<EditorTheme> &p_
 			}
 		} else if (is_godot2_theme) {
 			colors = EditorSettings::get_godot2_text_editor_theme();
+		}
+		if (p_config.style == "Grid") {
+			ThemeGrid::populate_text_editor_colors(colors, p_config);
 		}
 		EditorSettings *settings = EditorSettings::get_singleton();
 		for (const KeyValue<StringName, Color> &setting : colors) {

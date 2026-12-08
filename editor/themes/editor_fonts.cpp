@@ -158,6 +158,14 @@ void editor_register_fonts(const Ref<Theme> &p_theme) {
 	Ref<Font> default_font = load_internal_font(_font_Inter_Regular, _font_Inter_Regular_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false);
 	Ref<Font> default_font_msdf = load_internal_font(_font_Inter_Regular, _font_Inter_Regular_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, font_allow_msdf);
 
+	// Grid's bundled typeface supports Cyrillic and variable weights. Explicit
+	// user font paths below retain priority; the existing fallbacks are reused.
+	const bool grid_style = String(EDITOR_GET("interface/theme/style")) == "Grid";
+	if (grid_style) {
+		default_font = load_internal_font(_font_GolosText, _font_GolosText_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false);
+		default_font_msdf = load_internal_font(_font_GolosText, _font_GolosText_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, font_allow_msdf);
+	}
+
 	Dictionary default_features;
 	default_features["calt"] = false; // Disable contextual alternates by default.
 	default_features["ss04"] = true; // Serifed I, tailed l for better distinction.
@@ -226,6 +234,11 @@ void editor_register_fonts(const Ref<Theme> &p_theme) {
 
 	Ref<FontFile> default_font_bold = load_internal_font(_font_Inter_Bold, _font_Inter_Bold_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false);
 	Ref<FontFile> default_font_bold_msdf = load_internal_font(_font_Inter_Bold, _font_Inter_Bold_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, font_allow_msdf);
+
+	if (grid_style) {
+		default_font_bold = load_internal_font(_font_GolosText, _font_GolosText_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false);
+		default_font_bold_msdf = load_internal_font(_font_GolosText, _font_GolosText_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, font_allow_msdf);
+	}
 
 	TypedArray<Font> fallbacks_bold;
 	Ref<FontFile> arabic_font_bold = load_internal_font(_font_Vazirmatn_Bold, _font_Vazirmatn_Bold_size, font_hinting, font_antialiasing, true, font_subpixel_positioning, font_disable_embedded_bitmaps, false, &fallbacks_bold);

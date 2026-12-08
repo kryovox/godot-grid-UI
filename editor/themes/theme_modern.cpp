@@ -35,6 +35,7 @@
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "editor/themes/editor_theme_manager.h"
+#include "editor/themes/theme_grid.h"
 #include "scene/gui/graph_edit.h"
 #include "scene/resources/dpi_texture.h"
 #include "scene/resources/image_texture.h"
@@ -241,6 +242,11 @@ void ThemeModern::populate_shared_styles(const Ref<EditorTheme> &p_theme, Editor
 		p_theme->set_color("forward_plus_color", EditorStringName(Editor), Color::hex(0x5d8c3fff));
 		p_theme->set_color("mobile_color", EditorStringName(Editor), Color::hex(0xa5557dff));
 		p_theme->set_color("gl_compatibility_color", EditorStringName(Editor), Color::hex(0x5586a4ff));
+	}
+
+	// Apply Grid tokens before constructing any shared StyleBoxes.
+	if (p_config.style == "Grid") {
+		ThemeGrid::apply_shared_palette(p_theme, p_config);
 	}
 
 	// Constants.
