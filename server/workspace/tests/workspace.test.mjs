@@ -82,6 +82,20 @@ fs.writeFileSync(config,current.replace('</packageSources>', '<add key="grid-loc
       for(let i=0;i<20;i++){if((await fetch(base+'/api/desktop-http/'+id)).status===410)return;await new Promise(r=>setTimeout(r,20));}
       assert.fail('HTTP desktop channel was not released');
     });
+    await t.test('creates a lightweight starter 3D scene in GDScript and C#',async()=>{
+      assert.equal((await request('/api/projects','POST',{name:'Invalid',dimension:'4d'})).status,400);
+      for(const [kind,extension,rootType] of [['gdscript','gd',/extends Node3D/],['csharp','cs',/Main : Node3D/]]){
+        const {status,body}=await request('/api/projects','POST',{name:'Studio 3D',kind,dimension:'3d'});
+        assert.equal(status,201,body.error);assert.equal(body.dimension,'3d');
+        const project=await request(`/api/projects/${body.id}/file?path=project.godot`);
+        assert.match(project.body.content,/run\/max_fps=30/);
+        assert.match(project.body.content,/renderer\/rendering_method="gl_compatibility"/);
+        const scene=await request(`/api/projects/${body.id}/file?path=Main.tscn`);
+        for(const node of ['Node3D','Camera3D','DirectionalLight3D','MeshInstance3D'])assert.match(scene.body.content,new RegExp(`type="${node}"`));
+        const script=await request(`/api/projects/${body.id}/file?path=Main.${extension}`);
+        assert.match(script.body.content,rootType);
+      }
+    });
     await t.test('adds the bundled Godot feed to existing NuGet settings exactly once',async()=>{
       const results=await Promise.all(['C# QA one','C# QA two'].map(name=>request('/api/projects','POST',{name,kind:'csharp'})));
       for(const result of results){

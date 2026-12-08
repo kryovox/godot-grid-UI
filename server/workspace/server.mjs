@@ -64,28 +64,84 @@ async function attachNuget(){
   })().catch(error=>{nugetInit=null;throw error;});
   return nugetInit;
 }
-async function create(name,kind){
+// Keep the starter lightweight for software-rendered VPS sessions.
+function starterScene3D(extension){
+  return `[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://Main.${extension}" id="1"]
+
+[sub_resource type="StandardMaterial3D" id="FloorMaterial"]
+albedo_color = Color(0.19, 0.22, 0.30, 1)
+roughness = 0.9
+
+[sub_resource type="PlaneMesh" id="FloorMesh"]
+material = SubResource("FloorMaterial")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="CubeMaterial"]
+albedo_color = Color(0.20, 0.80, 0.92, 1)
+roughness = 0.65
+
+[sub_resource type="BoxMesh" id="CubeMesh"]
+material = SubResource("CubeMaterial")
+size = Vector3(1.7, 1.7, 1.7)
+
+[sub_resource type="Environment" id="StudioEnvironment"]
+background_mode = 1
+background_color = Color(0.07, 0.10, 0.17, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.62, 0.72, 0.88, 1)
+ambient_light_energy = 0.45
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("StudioEnvironment")
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+mesh = SubResource("FloorMesh")
+
+[node name="Cube" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.85, 0)
+rotation = Vector3(0, 0.35, 0)
+mesh = SubResource("CubeMesh")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.95, -0.5, 0)
+light_energy = 1.1
+
+[node name="Camera" type="Camera3D" parent="."]
+position = Vector3(5, 4, 7)
+rotation = Vector3(-0.37, 0.62, 0)
+current = true
+fov = 49.0
+`;
+}
+async function create(name,kind,dimension='2d'){
   if(typeof name!=='string'||!name.trim()||name.length>100)fail('Введите название проекта до 100 символов');
   if(!['gdscript','csharp'].includes(kind))fail('Выберите язык проекта');
+  if(!['2d','3d'].includes(dimension))fail('Выберите шаблон 2D или 3D');
+  const spatial=dimension==='3d',nodeType=spatial?'Node3D':'Node2D',extension=kind==='csharp'?'cs':'gd';
   const version=kind==='csharp'?await sdkVersion():null;
   const id=crypto.randomUUID();const directory=path.join(projects,id,'project');await fs.mkdir(directory,{recursive:true});
   const quoted=JSON.stringify(name.trim());
-  const config=`config_version=5\n[application]\nconfig/name=${quoted}\nrun/main_scene="res://Main.tscn"\n${kind==='csharp'?'config/features=PackedStringArray("C#")\n[dotnet]\nproject/assembly_name="GridProject"\n':''}[rendering]\nrenderer/rendering_method="gl_compatibility"\n`;
+  const config=`config_version=5\n[application]\nconfig/name=${quoted}\nrun/main_scene="res://Main.tscn"\n${spatial?'run/max_fps=30\n':''}${kind==='csharp'?'config/features=PackedStringArray("C#")\n[dotnet]\nproject/assembly_name="GridProject"\n':''}[rendering]\nrenderer/rendering_method="gl_compatibility"\n`;
   await fs.writeFile(path.join(directory,'project.godot'),config);
-  await fs.writeFile(path.join(directory,'Main.tscn'),`[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://Main.${kind==='csharp'?'cs':'gd'}" id="1"]\n[node name="Main" type="Node2D"]\nscript = ExtResource("1")\n[node name="Shape" type="Polygon2D" parent="."]\nposition = Vector2(280, 180)\npolygon = PackedVector2Array(-48, -48, 48, -48, 48, 48, -48, 48)\ncolor = Color(0.337, 0.851, 0.961, 1)\n[node name="Title" type="Label" parent="."]\noffset_left = 40.0\noffset_top = 30.0\ntext = ${quoted}\ntheme_override_font_sizes/font_size = 30\n`);
+  await fs.writeFile(path.join(directory,'Main.tscn'),spatial?starterScene3D(extension):`[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://Main.${kind==='csharp'?'cs':'gd'}" id="1"]\n[node name="Main" type="Node2D"]\nscript = ExtResource("1")\n[node name="Shape" type="Polygon2D" parent="."]\nposition = Vector2(280, 180)\npolygon = PackedVector2Array(-48, -48, 48, -48, 48, 48, -48, 48)\ncolor = Color(0.337, 0.851, 0.961, 1)\n[node name="Title" type="Label" parent="."]\noffset_left = 40.0\noffset_top = 30.0\ntext = ${quoted}\ntheme_override_font_sizes/font_size = 30\n`);
   if(kind==='csharp'){
     await attachNuget();
     await fs.writeFile(path.join(directory,'GridProject.csproj'),`<Project Sdk="Godot.NET.Sdk/${version}"><PropertyGroup><TargetFramework>net10.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading></PropertyGroup></Project>\n`);
-    await fs.writeFile(path.join(directory,'Main.cs'),'using Godot;\npublic partial class Main : Node2D { public override void _Ready() { GD.Print("Grid Studio: C# готов"); } }\n');
-  }else await fs.writeFile(path.join(directory,'Main.gd'),'extends Node2D\n\nfunc _ready() -> void:\n\tprint("Grid Studio: проект готов")\n');
-  const info={id,name:name.trim(),kind,relative:'project',created:new Date().toISOString(),updated:new Date().toISOString()};await save(info);return info;
+    await fs.writeFile(path.join(directory,'Main.cs'),`using Godot;\npublic partial class Main : ${nodeType} { public override void _Ready() { GD.Print("Grid Studio: C# готов"); } }\n`);
+  }else await fs.writeFile(path.join(directory,'Main.gd'),`extends ${nodeType}\n\nfunc _ready() -> void:\n\tprint("Grid Studio: проект готов")\n`);
+  const info={id,name:name.trim(),kind,dimension,relative:'project',created:new Date().toISOString(),updated:new Date().toISOString()};await save(info);return info;
 }
 app.get('/api/status',wrap(async(req,res)=>{
   let installed=true;try{await fs.access(editor,fs.constants.X_OK);}catch{installed=false;}
   res.json({name:'Grid Studio',editorReady:installed,session:active?{id:active.id,project:active.project,started:active.started}:null,building:building?.id||null,storage:'VPS',languages:['gdscript','csharp'],gateway:'Termalin',memoryFree:os.freemem(),renderer:'Compatibility / программный рендеринг'});
 }));
 app.get('/api/projects',wrap(async(req,res)=>res.json(await list())));
-app.post('/api/projects',wrap(async(req,res)=>res.status(201).json(await create(req.body.name,req.body.kind||'gdscript'))));
+app.post('/api/projects',wrap(async(req,res)=>res.status(201).json(await create(req.body.name,req.body.kind||'gdscript',req.body.dimension))));
 const upload=multer({dest:uploads,limits:{fileSize:250*1024*1024,files:1}});
 app.post('/api/projects/import',upload.single('archive'),wrap(async(req,res)=>{
   if(!req.file)fail('Выберите ZIP-архив');const id=crypto.randomUUID(),root=path.join(projects,id,'imported');await fs.mkdir(root,{recursive:true});
