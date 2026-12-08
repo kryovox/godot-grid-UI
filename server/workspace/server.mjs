@@ -132,6 +132,31 @@ app.post('/api/projects/:id/build',wrap(async(req,res)=>{
   run('dotnet',['build','--configuration','Debug'],{cwd:p.directory,timeout:180000}).then(log=>Object.assign(job,{status:'success',log})).catch(e=>Object.assign(job,{status:'failed',log:e.message})).finally(()=>{building=null;if(jobs.size>20)jobs.delete(jobs.keys().next().value);});res.status(202).json({id});
 }));
 app.get('/api/builds/:id',(req,res)=>{const job=jobs.get(req.params.id);job?res.json(job):res.status(404).json({error:'Сборка не найдена'});});
+// Bounded fallback for gateways without WebSocket forwarding.
+const desktopChannels=new Map();
+function closeChannel(channel){channel.closed=true;channel.tcp.destroy();channel.flush?.();}
+const channelSweep=setInterval(()=>{for(const [id,c] of desktopChannels){if(Date.now()-c.touched>30000){closeChannel(c);desktopChannels.delete(id);}}},10000);channelSweep.unref();
+app.post('/api/desktop-http',wrap(async(req,res)=>{
+  if(desktopChannels.size>=4)fail('Слишком много подключений рабочего стола',429);
+  const id=crypto.randomUUID(),tcp=net.createConnection({host:'127.0.0.1',port:Number(process.env.GRID_VNC_PORT||5908)});
+  const c={tcp,queue:[],bytes:0,closed:false,touched:Date.now(),flush:null};desktopChannels.set(id,c);
+  tcp.on('data',bytes=>{c.queue.push(bytes);c.bytes+=bytes.length;if(c.bytes>16*1024*1024)closeChannel(c);else c.flush?.();});
+  tcp.on('error',()=>closeChannel(c));tcp.on('close',()=>{c.closed=true;c.flush?.();});
+  res.status(201).json({id});
+}));
+function channel(id){const c=desktopChannels.get(id);if(!c)fail('Подключение завершено',410);c.touched=Date.now();return c;}
+app.get('/api/desktop-http/:id',wrap(async(req,res)=>{
+  const c=channel(req.params.id);if(c.flush)fail('Запрос уже выполняется',409);
+  res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/octet-stream');
+  let timer;
+  const flush=()=>{clearTimeout(timer);c.flush=null;const data=Buffer.concat(c.queue);c.queue=[];c.bytes=0;if(!data.length&&c.closed)res.status(410);res.end(data);};
+  if(c.bytes||c.closed)return flush();c.flush=flush;timer=setTimeout(flush,10000);
+  res.on('close',()=>{clearTimeout(timer);if(c.flush===flush)c.flush=null;});
+}));
+app.post('/api/desktop-http/:id',express.raw({type:'application/octet-stream',limit:'1mb'}),wrap(async(req,res)=>{
+  const c=channel(req.params.id);if(c.closed)fail('Подключение завершено',410);if(!Buffer.isBuffer(req.body))fail('Ожидаются бинарные данные');c.tcp.write(req.body);res.status(204).end();
+}));
+app.delete('/api/desktop-http/:id',wrap(async(req,res)=>{const c=channel(req.params.id);closeChannel(c);desktopChannels.delete(req.params.id);res.status(204).end();}));
 app.use(express.static(path.join(here,'dist'),{index:'index.html'}));
 app.use((req,res)=>res.status(404).json({error:'Страница не найдена'}));
 app.use((error,req,res,next)=>{if(res.headersSent)return next(error);res.status(error.status||400).json({error:error.message?.slice(-4000)||'Ошибка запроса'});});

@@ -7,6 +7,7 @@ import net from 'node:net';
 import {spawn,execFileSync} from 'node:child_process';
 import {once} from 'node:events';
 import {WebSocket} from 'ws';
+import {HttpChannel} from '../src/http-channel.mjs';
 
 const root=path.resolve(import.meta.dirname,'..');
 async function unusedPort(){const s=net.createServer();s.listen(0,'127.0.0.1');await once(s,'listening');const p=s.address().port;await new Promise(r=>s.close(r));return p;}
@@ -14,7 +15,7 @@ test('persistent workspace API, archive boundaries and desktop transport',async 
   const data=await mkdtemp(path.join(tmpdir(),'grid-api-'));
   const port=await unusedPort(),vncPort=await unusedPort(),base=`http://127.0.0.1:${port}`;
   let child;
-  const vnc=net.createServer(s=>s.end('RFB 003.008\n'));
+  const vnc=net.createServer(s=>{s.write('RFB 003.008\n');s.on('data',bytes=>s.write(bytes));});
   vnc.listen(vncPort,'127.0.0.1');await once(vnc,'listening');
   async function start(){
     child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,PORT:String(port),GRID_DATA:data,GRID_EDITOR:'/missing/editor',GRID_VNC_PORT:String(vncPort)},stdio:['ignore','pipe','pipe']});
@@ -49,6 +50,23 @@ test('persistent workspace API, archive boundaries and desktop transport',async 
     await t.test('WebSocket bridge carries RFB and rejects a foreign origin',async()=>{
       const ws=new WebSocket(`ws://127.0.0.1:${port}/api/desktop`,{origin:base});const [data]=await once(ws,'message');assert.equal(data.toString(),'RFB 003.008\n');ws.close();
       const rejected=new WebSocket(`ws://127.0.0.1:${port}/api/desktop`,{origin:'https://foreign.example'});await assert.rejects(once(rejected,'open'),/403/);
+    });
+    await t.test('HTTP fallback carries ordered binary input and closes its socket',async()=>{
+      const channel=new HttpChannel(base+'/api/desktop-http');
+      const received=[];
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(new Error('HTTP RFB timed out')),5000);
+        channel.onerror=reject;
+        channel.onmessage=({data})=>{
+          received.push(Buffer.from(data));
+          if(received.length===1){const bytes=Uint8Array.from([1,2,3,4]);channel.send(bytes);bytes.fill(9);}
+          else{clearTimeout(timer);resolve();}
+        };
+      });
+      assert.equal(received[0].toString(),'RFB 003.008\n');assert.deepEqual([...received[1]],[1,2,3,4]);
+      const id=channel.id;channel.close();assert.equal(channel.readyState,3);
+      for(let i=0;i<20;i++){if((await fetch(base+'/api/desktop-http/'+id)).status===410)return;await new Promise(r=>setTimeout(r,20));}
+      assert.fail('HTTP desktop channel was not released');
     });
   }finally{if(child?.exitCode===null)await stop();await new Promise(r=>vnc.close(r));await rm(data,{recursive:true,force:true});}
 });
