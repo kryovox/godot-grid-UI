@@ -97,7 +97,7 @@ async function safeFile(p,relative){
 }
 app.get('/api/projects/:id/files',wrap(async(req,res)=>{
   const p=await project(req.params.id),files=[];
-  async function walk(dir,depth=0){if(depth>12||files.length>=1000)return;for(const entry of await fs.readdir(dir,{withFileTypes:true})){if(['.godot','.git','node_modules'].includes(entry.name)||entry.isSymbolicLink())continue;const full=path.join(dir,entry.name);if(entry.isDirectory())await walk(full,depth+1);else files.push({path:path.relative(p.directory,full),size:(await fs.stat(full)).size});}}
+  async function walk(dir,depth=0){if(depth>12||files.length>=1000)return;for(const entry of await fs.readdir(dir,{withFileTypes:true})){if(files.length>=1000)break;if(['.godot','.git','node_modules'].includes(entry.name)||entry.isSymbolicLink())continue;const full=path.join(dir,entry.name);if(entry.isDirectory())await walk(full,depth+1);else files.push({path:path.relative(p.directory,full),size:(await fs.stat(full)).size});}}
   await walk(p.directory);res.json(files);
 }));
 const textExtensions=new Set(['.gd','.cs','.csproj','.godot','.tscn','.tres','.json','.md','.txt','.cfg','.shader','.gdshader','.xml','.sln','.config']);
