@@ -1,0 +1,38 @@
+[Unit]
+Description=Grid Studio private server workspace
+After=network.target godot-grid-desktop.service
+Requires=godot-grid-desktop.service
+
+[Service]
+Type=simple
+User=godotgrid
+Group=godotgrid
+WorkingDirectory=/opt/godot-grid/workspace
+EnvironmentFile=/opt/godot-grid/portal.env
+Environment=PATH=/opt/godot-grid/runtime/node/bin:/opt/godot-grid/runtime/dotnet:/usr/local/bin:/usr/bin:/bin
+Environment=DOTNET_ROOT=/opt/godot-grid/runtime/dotnet
+Environment=DOTNET_CLI_HOME=/var/lib/godot-grid/profile
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Environment=DOTNET_NOLOGO=1
+Environment=DISPLAY=:77
+Environment=LIBGL_ALWAYS_SOFTWARE=1
+Environment=XDG_CONFIG_HOME=/var/lib/godot-grid/profile/config
+Environment=XDG_DATA_HOME=/var/lib/godot-grid/profile/data
+Environment=XDG_CACHE_HOME=/var/lib/godot-grid/profile/cache
+Environment=GRID_DATA=/var/lib/godot-grid
+Environment=GRID_EDITOR=/opt/godot-grid/editor/Godot_Grid
+Environment=GRID_PACKAGES=/opt/godot-grid/editor/packages
+ExecStart=/opt/godot-grid/runtime/node/bin/node /opt/godot-grid/workspace/server.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+MemoryMax=3G
+CPUQuota=200%
+
+[Install]
+WantedBy=multi-user.target

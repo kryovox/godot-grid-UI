@@ -1,0 +1,23 @@
+[Unit]
+Description=Godot Grid private virtual desktop
+After=network.target
+
+[Service]
+Type=simple
+User=godotgrid
+Group=godotgrid
+WorkingDirectory=/var/lib/godot-grid/profile
+Environment=DISPLAY=:77
+Environment=LIBGL_ALWAYS_SOFTWARE=1
+ExecStart=/opt/godot-grid/deploy/desktop.sh
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+MemoryMax=600M
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,42 @@
+name: Grid server Linux .NET
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/server-workspace]
+    paths: [".github/workflows/grid-server-build.yml"]
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/godot-deps
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth libgl1-mesa-dri
+      - name: Build Linux .NET editor
+        run: python -m SCons platform=linuxbsd target=editor module_mono_enabled=yes dev_build=no debug_symbols=no wayland=no accesskit=no lto=none -j4
+      - name: Generate and build managed bindings
+        run: |
+          bin/godot.linuxbsd.editor.x86_64.mono --headless --generate-mono-glue modules/mono/glue
+          python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=bin --godot-platform=linuxbsd --push-nupkgs-local=bin/nupkgs
+      - name: Verify native themes and C# execution
+        run: |
+          xvfb-run -a python misc/grid-ui/smoke.py bin/godot.linuxbsd.editor.x86_64.mono --screenshots artifacts/screenshots
+          python misc/grid-ui/csharp_smoke.py bin/godot.linuxbsd.editor.x86_64.mono bin/nupkgs
+      - name: Package server editor
+        run: |
+          mkdir -p artifacts/editor
+          cp bin/godot.linuxbsd.editor.x86_64.mono artifacts/editor/Godot_Grid
+          cp -a bin/GodotSharp artifacts/editor/
+          cp -a bin/nupkgs artifacts/editor/packages
+          cp LICENSE.txt COPYRIGHT.txt thirdparty/fonts/LICENSE-Golos-Text.txt artifacts/editor/
+          bin/godot.linuxbsd.editor.x86_64.mono --version > artifacts/editor/VERSION.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: godot-grid-server-linux-dotnet
+          path: artifacts/editor/
+          if-no-files-found: error

@@ -1,0 +1,6 @@
+node_modules/
+dist/
+public/fonts/
+public/palette.json
+public/third-party/
+data/
